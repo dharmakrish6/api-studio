@@ -24,7 +24,7 @@ Hostinger's Business and Cloud hosting plans can run Node.js apps directly from 
 1. In **hPanel → Websites → Add Website → Node.js Web App** (naming may vary slightly), choose your deploy method:
    - **GitHub**: push this project to a repo and connect it.
    - **Zip upload**: zip the project **without** `node_modules/` and `dist/` and upload it.
-2. Framework: pick **Other** (this is a plain Express app). Hostinger runs `npm install` and `npm start` — both already configured in `package.json`. The platform provides `PORT` automatically; the server reads it.
+2. Framework: pick **Other** (this is a plain Express app). Hostinger runs `npm install`, `npm run build`, then `npm start` — all already configured in `package.json`. (`build` is a no-op here; there's no compile step. The `package`/`package:*` scripts build standalone desktop binaries and are for local use only — don't let the platform run those, they need Node 22.) The platform provides `PORT` automatically; the server reads it.
 3. Set environment variables in the app's settings:
    ```
    STUDIO_USER=yourname
