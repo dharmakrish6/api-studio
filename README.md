@@ -15,16 +15,16 @@ Grab the binary for your platform from `dist/` (or the platform zip), run it, an
 
 The app starts on **http://localhost:4700** (auto-hops to the next port if busy). Keep the terminal/console window open while you work; Ctrl+C quits. Set `PORT=5000` to pick a port, `NO_OPEN=1` to skip auto-opening the browser.
 
-> The one-line `codesign --sign -` on Apple Silicon is required because these binaries were cross-built on Linux; building on a Mac with `npm run build:mac` signs them automatically.
+> The one-line `codesign --sign -` on Apple Silicon is required because these binaries were cross-built on Linux; building on a Mac with `npm run package:mac` signs them automatically.
 
 ### Building the executables yourself
 
 ```bash
 npm install
-npm run build          # all 4 targets → dist/
-npm run build:win      # or per-platform
-npm run build:mac
-npm run build:linux
+npm run package          # all 4 targets → dist/
+npm run package:win      # or per-platform
+npm run package:mac
+npm run package:linux
 ```
 
 Uses [@yao-pkg/pkg] to bundle Node 22 + the server + the UI into a single file per platform. Cross-building works from any OS.
