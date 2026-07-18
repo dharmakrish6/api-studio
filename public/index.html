@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TechieQA API Studio — local-first API workbench</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== top bar ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="bolt">⚡</div>
+      <b>TechieQA&nbsp;API&nbsp;Studio</b>
+      <span>local-first · your data never leaves this machine</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="env-picker">
+      <label for="envSelect">Environment</label>
+      <select id="envSelect"></select>
+    </div>
+    <button class="ghost icon" id="btnTheme" title="Toggle light / dark theme">☀️</button>
+    <button id="btnImportSwagger" title="Create a collection from a Swagger / OpenAPI link">⇩ Import Swagger</button>
+    <button id="btnExport" class="ghost" title="Download the whole workspace as JSON">Export</button>
+    <button id="btnImport" class="ghost" title="Restore a workspace export">Import</button>
+  </header>
+
+  <div class="workspace">
+
+    <!-- ===== icon rail ===== -->
+    <nav class="rail" id="rail">
+      <button data-view="request" class="active" aria-label="Requests">⌁<span class="tip">Requests</span></button>
+      <button data-view="ws" aria-label="WebSocket">⇌<span class="tip">WebSocket</span></button>
+      <button data-view="grpc" aria-label="gRPC">⬡<span class="tip">gRPC</span></button>
+      <button data-view="runner" aria-label="Collection runner">▶<span class="tip">Collection Runner</span></button>
+      <button data-view="perf" aria-label="Performance">⏱<span class="tip">Performance</span></button>
+      <button data-view="mock" aria-label="Mock data">◳<span class="tip">Mock Data</span></button>
+      <button data-view="env" aria-label="Environments">⛁<span class="tip">Environments</span></button>
+    </nav>
+
+    <!-- ===== sidebar ===== -->
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <h2 id="sidebarTitle">Collections</h2>
+        <button class="ghost icon" id="btnSidebarMode" title="Toggle collections / history">🕘</button>
+        <button class="ghost icon" id="btnNewCollection" title="New collection">＋</button>
+      </div>
+      <div class="sidebar-body" id="sidebarBody"></div>
+    </aside>
+
+    <!-- ===== main ===== -->
+    <main class="main">
+
+      <!-- ---------- Request view ---------- -->
+      <section class="view active" data-view="request">
+        <div id="reqEmpty" class="empty" style="display:none; margin-top:60px">
+          <b>No request selected</b>
+          Create a collection and a request from the sidebar, or import a Swagger link.
+        </div>
+        <div class="req-editor" id="reqEditor">
+          <div class="breadcrumb" id="reqCrumb"></div>
+          <div class="req-title-row">
+            <input type="text" id="reqName" placeholder="Request name" />
+            <select id="reqFolder" title="Move this request to a folder" style="max-width:170px"></select>
+            <button class="ghost" id="btnCurl" title="Copy as cURL">cURL</button>
+            <button id="btnSaveReq" title="Saved automatically too — this is for peace of mind">Save</button>
+          </div>
+          <div class="url-row">
+            <select class="method" id="reqMethod">
+              <option>GET</option><option>POST</option><option>PUT</option>
+              <option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+            </select>
+            <input type="text" class="url" id="reqUrl" placeholder="https://api.example.com/users/{{userId}}  —  {{vars}} and {{$mock}} work everywhere" />
+            <button class="primary send" id="btnSend">Send</button>
+          </div>
+          <div class="var-warn" id="varWarn"></div>
+
+          <div class="editor-split">
+            <div class="editor-top">
+              <div class="tabs" id="reqTabs">
+                <button data-tab="params" class="active">Params <span class="flag" id="flagParams"></span></button>
+                <button data-tab="headers">Headers <span class="flag" id="flagHeaders"></span></button>
+                <button data-tab="body">Body <span class="flag" id="flagBody"></span></button>
+                <button data-tab="auth">Auth <span class="flag" id="flagAuth"></span></button>
+                <button data-tab="tests">Tests <span class="flag" id="flagTests"></span></button>
+                <button data-tab="script">Scripts <span class="flag" id="flagScript"></span></button>
+              </div>
+
+              <div class="tabpane active" data-tab="params">
+                <div class="kv" id="kvParams"></div>
+                <p class="hint">Query parameters are appended to the URL. Values accept <code>{{env}}</code> and <code>{{$mock}}</code> variables.</p>
+              </div>
+
+              <div class="tabpane" data-tab="headers">
+                <div class="kv" id="kvHeaders"></div>
+                <p class="hint"><code>Content-Type: application/json</code> is added automatically for JSON bodies.</p>
+              </div>
+
+              <div class="tabpane" data-tab="body">
+                <div class="body-toolbar">
+                  <select id="bodyType">
+                    <option value="none">No body</option>
+                    <option value="json">JSON</option>
+                    <option value="text">Raw text</option>
+                    <option value="form">Form URL-encoded</option>
+                    <option value="multipart">Multipart form-data (files)</option>
+                  </select>
+                  <button class="ghost" id="btnBeautify">Beautify JSON</button>
+                  <label class="check" id="autoMockWrap"><input type="checkbox" id="autoMockToggle" checked /> Auto-mock empty fields on send</label>
+                  <span class="hint" id="bodyHint"></span>
+                </div>
+                <div id="mockSuggest" class="var-warn" style="padding:0 0 8px; display:none"></div>
+                <textarea class="code" id="reqBody" spellcheck="false" placeholder='{ "name": "{{$randomName}}", "email": "{{$randomEmail}}" }'></textarea>
+                <div id="multipartEditor" style="display:none">
+                  <div class="kv" id="mpList"></div>
+                  <div class="form-row" style="margin-top:10px">
+                    <button id="btnMpAddText">＋ Text field</button>
+                    <button id="btnMpAddFile">＋ File field</button>
+                    <span class="hint">Files are stored base64 inside the request, so they persist, export, and run in the CLI. Keep them small (&lt; 2 MB) — localStorage caps around 5 MB. Content-Type &amp; boundary are set automatically.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tabpane" data-tab="auth">
+                <div class="form-row">
+                  <label>Type</label>
+                  <select id="authType">
+                    <option value="none">No auth</option>
+                    <option value="bearer">Bearer token</option>
+                    <option value="basic">Basic auth</option>
+                    <option value="apikey">API key</option>
+                  </select>
+                </div>
+                <div id="authFields"></div>
+              </div>
+
+              <div class="tabpane" data-tab="tests">
+                <div class="kv" id="assertList"></div>
+                <div class="form-row" style="margin-top:10px">
+                  <button id="btnAddAssert">＋ Add assertion</button>
+                  <span class="hint">Assertions run automatically after every Send and in the Collection Runner.</span>
+                </div>
+              </div>
+
+              <div class="tabpane" data-tab="script">
+                <p class="hint" style="margin:0 0 6px"><b>Pre-request</b> — runs before sending. Mutate <code>request</code> (url, body, headers…), set per-run variables with <code>vars.set()</code>, generate data with <code>mock.*</code>.</p>
+                <textarea class="code" id="reqPreScript" spellcheck="false" style="min-height:110px"
+placeholder="// Available: request, vars, env, globals, mock, log()
+// request.setHeader('X-Signature', mock.uuid());
+// vars.set('ts', mock.timestamp());          → use {{ts}} anywhere in this request
+// request.body = JSON.stringify({ ...JSON.parse(request.body), email: mock.email() });
+// request.autoMock();                        → fill empty JSON fields on demand
+// request.autoMockEmpty = false;             → skip auto-fill for this send"></textarea>
+                <p class="hint" style="margin:12px 0 6px"><b>Post-response</b> — runs after the response arrives. Assert with <code>test()</code>, chain values with <code>env.set()</code>.</p>
+                <textarea class="code" id="reqScript" spellcheck="false" style="min-height:110px"
+placeholder="// Available: response, env, globals, vars, test(), log()
+test('status is 200', response.status === 200);
+// env.set('token', response.json().token);   → persists for the next request"></textarea>
+              </div>
+            </div>
+
+            <!-- response -->
+            <div class="resp" id="respPanel">
+              <div class="resp-head" id="respHead">
+                <span class="placeholder">Hit <b>Send</b> (or Ctrl/Cmd + Enter) to see the response here.</span>
+              </div>
+              <div class="resp-body" id="respBody"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- WebSocket view ---------- -->
+      <section class="view" data-view="ws">
+        <div class="pad">
+          <div class="view-head" style="padding:0">
+            <h1>WebSocket</h1>
+            <p>Connect, send frames, watch messages live. Custom headers work — connections go through the local bridge.</p>
+          </div>
+          <div class="card">
+            <div class="form-row">
+              <label>Saved</label>
+              <select id="wsSaved" style="min-width:220px"></select>
+              <button id="wsSave">Save current</button>
+              <button class="danger" id="wsDelete">Delete</button>
+            </div>
+            <div class="form-row">
+              <label>URL</label>
+              <input type="text" id="wsUrl" style="flex:1" placeholder="wss://echo.websocket.org  ·  ws://localhost:8080/socket  —  {{vars}} work" />
+              <button class="primary" id="wsConnect">Connect</button>
+            </div>
+            <div class="form-row">
+              <label>Subprotocols</label>
+              <input type="text" id="wsProtocols" style="width:220px" placeholder="comma,separated (optional)" />
+              <label class="check"><input type="checkbox" id="wsInsecure" /> Skip TLS verify</label>
+              <span class="meta" id="wsStatus"><span class="pill s0" style="opacity:.6">disconnected</span></span>
+            </div>
+            <div class="form-row" style="align-items:flex-start">
+              <label>Headers</label>
+              <div class="kv" id="wsHeaders" style="flex:1"></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Send a message</h3>
+            <textarea class="code" id="wsComposer" spellcheck="false" style="min-height:90px" placeholder='{"action":"subscribe","channel":"orders"}   —   {{vars}} and {{$mock}} resolve on send'></textarea>
+            <div class="form-row" style="margin-top:8px">
+              <button class="primary" id="wsSend" disabled>Send ↑</button>
+              <button id="wsPing" disabled>Ping</button>
+              <button class="ghost" id="wsClearLog">Clear log</button>
+              <span class="hint" id="wsCounter"></span>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Messages</h3>
+            <div id="wsLog" class="run-log"><div class="empty">Not connected.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- gRPC view ---------- -->
+      <section class="view" data-view="grpc">
+        <div class="pad">
+          <div class="view-head" style="padding:0">
+            <h1>gRPC</h1>
+            <p>Paste a .proto, pick a method, invoke. Unary and server-streaming calls with metadata and TLS.</p>
+          </div>
+          <div class="card">
+            <div class="form-row">
+              <label>Saved</label>
+              <select id="grpcSaved" style="min-width:220px"></select>
+              <button id="grpcSave">Save current</button>
+              <button class="danger" id="grpcDelete">Delete</button>
+            </div>
+            <div class="form-row" style="align-items:flex-start">
+              <label>Proto file</label>
+              <div style="flex:1">
+                <textarea class="code" id="grpcProto" spellcheck="false" style="min-height:130px;width:100%" placeholder="syntax = &quot;proto3&quot;;&#10;package demo;&#10;service Greeter { rpc SayHello (HelloRequest) returns (HelloReply); }&#10;message HelloRequest { string name = 1; }&#10;message HelloReply { string message = 1; }"></textarea>
+                <div class="form-row" style="margin:8px 0 0">
+                  <button id="grpcUpload">Upload .proto…</button>
+                  <button class="primary" id="grpcParse">Parse proto ⤵</button>
+                  <span class="hint">Single-file protos (imports aren't resolved yet).</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card" id="grpcCallCard" style="display:none">
+            <h3>Call</h3>
+            <div class="form-row">
+              <label>Service</label>
+              <select id="grpcService" style="min-width:240px"></select>
+              <label style="min-width:auto">Method</label>
+              <select id="grpcMethod" style="min-width:240px"></select>
+              <span class="meta" id="grpcStreamBadge"></span>
+            </div>
+            <div class="form-row">
+              <label>Address</label>
+              <input type="text" id="grpcAddress" style="width:300px" placeholder="localhost:50051" />
+              <label class="check"><input type="checkbox" id="grpcTls" /> TLS</label>
+              <label class="check"><input type="checkbox" id="grpcInsecure" /> Skip cert verify</label>
+              <label style="min-width:auto">Timeout (ms)</label>
+              <input type="number" id="grpcTimeout" value="30000" min="1000" step="1000" style="width:100px" />
+            </div>
+            <div class="form-row" style="align-items:flex-start">
+              <label>Metadata</label>
+              <div class="kv" id="grpcMetadata" style="flex:1"></div>
+            </div>
+            <div class="form-row" style="align-items:flex-start">
+              <label>Message</label>
+              <textarea class="code" id="grpcMessage" spellcheck="false" style="flex:1;min-height:130px"></textarea>
+            </div>
+            <div class="form-row">
+              <button class="primary" id="grpcInvoke">⬡ Invoke</button>
+              <span class="hint">{{vars}} and {{$mock}} resolve inside the message and metadata.</span>
+            </div>
+          </div>
+          <div class="card" id="grpcRespCard" style="display:none">
+            <h3 id="grpcRespTitle">Response</h3>
+            <pre class="code" id="grpcResponse"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- Runner view ---------- -->
+      <section class="view" data-view="runner">
+        <div class="pad">
+          <div class="view-head" style="padding:0">
+            <h1>Collection Runner</h1>
+            <p>Run every request in a collection in order — assertions and scripts included. Your regression suite, one click.</p>
+          </div>
+          <div class="card">
+            <div class="form-row">
+              <label>Scope</label>
+              <select id="runCollection" style="min-width:300px" title="Run a whole collection or just one folder"></select>
+              <label style="min-width:auto">Iterations</label>
+              <input type="number" id="runIterations" value="1" min="1" max="100" style="width:80px" />
+              <label style="min-width:auto">Delay (ms)</label>
+              <input type="number" id="runDelay" value="0" min="0" step="50" style="width:90px" />
+              <label class="check"><input type="checkbox" id="runStopOnFail" /> Stop on failure</label>
+              <button class="primary" id="btnRun">▶ Run</button>
+              <button id="btnExportReport" disabled>Export report</button>
+            </div>
+            <div class="progress"><i id="runProgress"></i></div>
+          </div>
+          <div class="card" id="runSummaryCard" style="display:none">
+            <h3>Summary</h3>
+            <div class="stat-grid" id="runSummary"></div>
+          </div>
+          <div class="card">
+            <h3>Execution log</h3>
+            <div class="run-log" id="runLog"><div class="empty">Nothing has run yet.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- Performance view ---------- -->
+      <section class="view" data-view="perf">
+        <div class="pad">
+          <div class="view-head" style="padding:0">
+            <h1>Performance</h1>
+            <p>Fire N iterations at a request with parallel workers, then read latency percentiles like a load-test report.</p>
+          </div>
+          <div class="card">
+            <div class="form-row">
+              <label>Collection</label>
+              <select id="perfCollection" style="min-width:220px"></select>
+              <label style="min-width:auto">Request</label>
+              <select id="perfRequest" style="min-width:240px"></select>
+            </div>
+            <div class="form-row">
+              <label>Iterations</label>
+              <input type="number" id="perfIterations" value="50" min="1" max="5000" style="width:90px" />
+              <label style="min-width:auto">Concurrency</label>
+              <input type="number" id="perfConcurrency" value="5" min="1" max="100" style="width:80px" />
+              <button class="primary" id="btnPerf">⏱ Start run</button>
+              <button id="btnPerfCancel" disabled>Cancel</button>
+            </div>
+            <div class="progress"><i id="perfProgress"></i></div>
+            <p class="hint" style="margin-top:8px">Each iteration re-resolves <code>{{$mock}}</code> variables, so payloads stay unique. Be kind to servers you don't own.</p>
+          </div>
+          <div class="card" id="perfStatsCard" style="display:none">
+            <h3>Results</h3>
+            <div class="stat-grid" id="perfStats"></div>
+          </div>
+          <div class="card" id="perfChartsCard" style="display:none">
+            <h3>Latency over run</h3>
+            <canvas class="chart" id="chartLatency" height="190"></canvas>
+            <h3 style="margin-top:16px">Distribution</h3>
+            <canvas class="chart" id="chartHist" height="190"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- Mock data view ---------- -->
+      <section class="view" data-view="mock">
+        <div class="pad">
+          <div class="view-head" style="padding:0">
+            <h1>Mock Data</h1>
+            <p>Design a record shape, generate as many rows as you need, and copy them into payloads or fixtures.</p>
+          </div>
+          <div class="card">
+            <h3>Schema</h3>
+            <div id="mockFields"></div>
+            <div class="form-row" style="margin-top:8px">
+              <button id="btnAddMockField">＋ Add field</button>
+              <label style="min-width:auto">Rows</label>
+              <input type="number" id="mockCount" value="5" min="1" max="1000" style="width:80px" />
+              <button class="primary" id="btnGenMock">Generate</button>
+              <button id="btnCopyMock" disabled>Copy JSON</button>
+              <button id="btnDownloadMock" disabled>Download .json</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Preview</h3>
+            <pre class="code" id="mockPreview">[ ]</pre>
+          </div>
+          <div class="card">
+            <h3>Dynamic variables — use these anywhere in a request (click to copy)</h3>
+            <div class="dyn-table" id="dynTable"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- Environments view ---------- -->
+      <section class="view" data-view="env">
+        <div class="pad">
+          <div class="view-head" style="padding:0">
+            <h1>Environments</h1>
+            <p>Switch between Dev, Staging and Prod without touching a single request. Reference variables as <b>{{name}}</b>.</p>
+          </div>
+          <div class="card">
+            <div class="env-list" id="envList"></div>
+            <div class="form-row" style="margin-top:6px">
+              <button id="btnNewEnv">＋ New environment</button>
+              <button id="btnActivateEnv">Set active</button>
+              <button id="btnRenameEnv">Rename</button>
+              <button class="danger" id="btnDeleteEnv">Delete</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 id="envVarsTitle">Variables</h3>
+            <div class="kv" id="envVars"></div>
+          </div>
+          <div class="card">
+            <h3>Globals — available in every environment</h3>
+            <div class="kv" id="globalVars"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Swagger import modal -->
+<div class="modal-back" id="swaggerModal">
+  <div class="modal">
+    <h2>Import from Swagger / OpenAPI</h2>
+    <p class="sub">Paste a spec URL (e.g. https://petstore3.swagger.io/api/v3/openapi.json) or the raw JSON. A collection with one request per operation is created, path params become {{variables}}, and every request gets a status &lt; 400 assertion.</p>
+    <div class="form-row"><label>Spec URL</label><input type="text" id="swaggerUrl" style="flex:1" placeholder="https://…/openapi.json" /></div>
+    <div class="form-row" style="align-items:flex-start"><label>…or paste JSON</label><textarea class="code" id="swaggerJson" style="flex:1;min-height:140px" spellcheck="false"></textarea></div>
+    <div class="actions">
+      <button id="swaggerCancel">Cancel</button>
+      <button class="primary" id="swaggerGo">Create collection</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<input type="file" id="importFile" accept=".json" hidden />
+
+<script src="js/mock.js"></script>
+<script src="js/store.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
